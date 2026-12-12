@@ -22,6 +22,8 @@ class Lead:
     addr_state: str = ""
     zip: str = ""
     email: str = ""
+    email_status: str = ""         # valid | risky | invalid | "" (see emailcheck.py)
+    email_note: str = ""
     naics_code: str = ""
     naics_description: str = ""
     owner_name: str = ""           # first officer / principal where published

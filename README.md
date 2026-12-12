@@ -18,13 +18,21 @@ OR (monthly only), PA (no registration date in open data), GA/TX/WA (paid).
 ## Output columns
 
 `state, entity_id, business_name, entity_type, formed_date, is_foreign, street,
-city, addr_state, zip, email, naics_code, naics_description, owner_name,
+city, addr_state, zip, email, email_status, email_note, naics_code, naics_description, owner_name,
 registered_agent, uses_agent_service, niche, source_url`
 
 `niche` is one of: Contractors & Trades, Restaurants & Food, Beauty & Wellness,
 Health & Medical, Fitness, Cleaning & Home Services, Auto, Trucking & Logistics,
 Real Estate, Professional Services, Retail & E-commerce, Tech & Software,
 Holding / Investment, Other.
+
+## Email validation (free, runs before anything is written or sent)
+
+Every email gets `email_status` = valid / risky / invalid and an `email_note`:
+syntax check, common-typo domains, disposable-domain blocklist, placeholder and
+no-reply addresses, and a DNS check that the domain exists and has a mail
+server. No mail is sent to check. Only `valid` addresses go into `sendable.csv`,
+and any sending code must use `leadfeed.main.sendable()`.
 
 ## Run
 

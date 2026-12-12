@@ -45,7 +45,8 @@ jobs:
           for p in glob.glob("out/*/summary.json"):
               s = json.load(open(p))
               for st, v in s["states"].items():
-                  print(f"::notice title={st} {s['date']}::{v['count']} new, {v['with_email']} with email; top niches {list(v['niches'].items())[:4]}")
+                  print(f"::notice title={st} {s['date']}::{v['count']} new, {v['with_email']} with email {v.get('email_status')}; top niches {list(v['niches'].items())[:4]}")
+              print(f"::notice title=Sendable {s['date']}::{s.get('sendable', 0)} emails passed validation")
               for st, e in s["errors"].items():
                   print(f"::warning title={st} failed::{e[:900]}")
               with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:

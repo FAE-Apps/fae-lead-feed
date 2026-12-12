@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import niche
+from . import emailcheck, niche
 from .schema import CSV_COLUMNS, Lead
 from .sources import SOURCES
 
@@ -50,27 +50,38 @@ def write_csv(path: Path, leads: list[Lead]) -> None:
             w.writerow(lead.row())
 
 
-def run(day: str, states: list[str], out_root: Path) -> dict:
+def sendable(leads: list[Lead]) -> list[Lead]:
+    """The ONLY leads any outreach or delivery code may email."""
+    return [x for x in leads if x.email and x.email_status == "valid"]
+
+
+def run(day: str, states: list[str], out_root: Path, checker=None) -> dict:
     out = out_root / day
     out.mkdir(parents=True, exist_ok=True)
-    all_leads, summary = [], {"date": day, "states": {}, "errors": {}}
+    by_state, summary = {}, {"date": day, "states": {}, "errors": {}}
     for st in states:
         try:
-            leads = clean(SOURCES[st].fetch(day), day)
+            by_state[st] = clean(SOURCES[st].fetch(day), day)
         except Exception as e:  # keep going so one bad source doesn't block the feed
             traceback.print_exc()
             summary["errors"][st] = f"{type(e).__name__}: {e}"
-            continue
+
+    all_leads = [x for leads in by_state.values() for x in leads]
+    emailcheck.apply(all_leads, checker)   # validate before anything is written or sent
+
+    for st, leads in by_state.items():
         write_csv(out / f"{st}.csv", leads)
-        all_leads.extend(leads)
         summary["states"][st] = {
             "count": len(leads),
             "with_email": sum(1 for x in leads if x.email),
+            "email_status": dict(Counter(x.email_status for x in leads if x.email)),
             "niches": dict(Counter(x.niche for x in leads).most_common()),
         }
         print(f"{st}: {len(leads)} new businesses")
     write_csv(out / "all_states.csv", all_leads)
+    write_csv(out / "sendable.csv", sendable(all_leads))
     summary["total"] = len(all_leads)
+    summary["sendable"] = len(sendable(all_leads))
     (out / "summary.json").write_text(json.dumps(summary, indent=2))
     return summary
 
