@@ -1,0 +1,44 @@
+name: Daily lead pull
+
+# Runs once a day on Linux only. No push/PR triggers, to keep Actions usage low.
+on:
+  schedule:
+    - cron: "23 11 * * *"   # ~6:23 AM Eastern (winter), pulls yesterday's filings
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Day to pull (YYYY-MM-DD). Blank = yesterday (Eastern)."
+        required: false
+      states:
+        description: "Comma-separated states"
+        required: false
+        default: "FL,CO,CT"
+
+concurrency:
+  group: daily-pull
+  cancel-in-progress: false
+
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - name: Pull new filings
+        env:
+          SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
+        run: |
+          ARGS="--states ${{ inputs.states || 'FL,CO,CT' }}"
+          if [ -n "${{ inputs.date }}" ]; then ARGS="$ARGS --date ${{ inputs.date }}"; fi
+          python -m leadfeed.main $ARGS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leads-${{ github.run_id }}
+          path: out/
+          retention-days: 30
