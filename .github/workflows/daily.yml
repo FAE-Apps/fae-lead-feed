@@ -37,6 +37,20 @@ jobs:
           ARGS="--states ${{ inputs.states || 'FL,CO,CT' }}"
           if [ -n "${{ inputs.date }}" ]; then ARGS="$ARGS --date ${{ inputs.date }}"; fi
           python -m leadfeed.main $ARGS
+      - name: Report counts
+        if: always()
+        run: |
+          python - <<'EOF'
+          import glob, json, os
+          for p in glob.glob("out/*/summary.json"):
+              s = json.load(open(p))
+              for st, v in s["states"].items():
+                  print(f"::notice title={st} {s['date']}::{v['count']} new, {v['with_email']} with email; top niches {list(v['niches'].items())[:4]}")
+              for st, e in s["errors"].items():
+                  print(f"::warning title={st} failed::{e[:900]}")
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+                  f.write("```json\n" + json.dumps(s, indent=2) + "\n```\n")
+          EOF
       - uses: actions/upload-artifact@v4
         with:
           name: leads-${{ github.run_id }}
